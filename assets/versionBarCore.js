@@ -115,7 +115,33 @@
     return ops;
   }
 
-  const api = { diffSequences: diffSequences };
+  /**
+   * File name (without directory) of a section's version-bar data file.
+   *
+   * The name is used verbatim both on disk (by the generator) and in the URL
+   * the client fetches, so it must survive a static host's percent-decoding
+   * unchanged: it may not contain `%`. Section ids do (`sec-%foo%.next`), and
+   * writing them percent-encoded made every such file unreachable — the
+   * request for `sec-%25foo%25.next.json` is decoded by the server to
+   * `sec-%foo%.next.json`, which is not the file on disk.
+   *
+   * So: percent-encode (which also flattens `/` and `\\`, keeping the name a
+   * single path segment), escape the few characters encodeURIComponent leaves
+   * alone that we don't want in file names, then spell the escape character
+   * as `~` — unreserved in URLs, so no layer re-encodes or decodes it.
+   * The mapping is injective.
+   */
+  function sectionFileName(sectionId) {
+    return (
+      encodeURIComponent(sectionId)
+        .replace(/[~!'()*]/g, function (c) {
+          return '%' + c.charCodeAt(0).toString(16).toUpperCase();
+        })
+        .replace(/%/g, '~') + '.json'
+    );
+  }
+
+  const api = { diffSequences: diffSequences, sectionFileName: sectionFileName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.versionBarCore = api;
 })(typeof self !== 'undefined' ? self : globalThis);

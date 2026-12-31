@@ -18,4 +18,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The runner image ships Chrome; fail rather than skip the browser test.
       - run: npm test
+        env:
+          REQUIRE_BROWSER: '1'

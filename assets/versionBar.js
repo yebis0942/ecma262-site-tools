@@ -43,8 +43,7 @@
       const url =
         (dataDir ? dataDir + '/' : '') +
         'version-bar-data/' +
-        encodeURIComponent(sectionId) +
-        '.json';
+        core.sectionFileName(sectionId);
       sectionCache[sectionId] = fetch(url).then(response => {
         if (!response.ok) throw new Error('Failed to fetch ' + url);
         return response.json();

@@ -47,9 +47,11 @@ interface DiffOp {
 // Shared diff core (UMD-lite). This script runs under tsx's CJS mode
 // (__dirname is used throughout), so a plain require works.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { diffSequences } = require('../assets/versionBarCore.js') as {
-  diffSequences: (aKeys: string[], bKeys: string[], opts?: { maxCells?: number }) => DiffOp[];
-};
+const { diffSequences, sectionFileName: coreSectionFileName } =
+  require('../assets/versionBarCore.js') as {
+    diffSequences: (aKeys: string[], bKeys: string[], opts?: { maxCells?: number }) => DiffOp[];
+    sectionFileName: (sectionId: string) => string;
+  };
 
 // Output of lib/section-blocks.mjs' splitSectionHtml.
 interface SectionSplit {
@@ -136,16 +138,12 @@ async function fetchWithCache(url: string): Promise<string> {
 }
 
 /**
- * Shared helper for the per-section data file name.
- *
- * The client (js/versionBar.js) fetches these files as
- * `encodeURIComponent(sectionId) + '.json'`, so the writer must produce exactly
- * the same name to avoid 404s. Percent-encoding also neutralizes path traversal:
- * any '/', '\\', '.' sequences in an id become percent escapes, so the result is
- * always a single, flat file name with no directory separators.
+ * Per-section data file name. Defined in assets/versionBarCore.js so the
+ * generator and the client cannot disagree about it (see there for why the
+ * name is not simply percent-encoded).
  */
 export function sectionFileName(sectionId: string): string {
-  return encodeURIComponent(sectionId) + '.json';
+  return coreSectionFileName(sectionId);
 }
 
 /**
