@@ -70,7 +70,7 @@ interface SectionVersionData extends SectionSplit {
 // the previous present version (present versions only).
 interface VersionBarManifest {
   schemaVersion: 2;
-  versions: { key: string; label: string }[];
+  versions: { key: string; label: string; url?: string }[];
   sections: Record<string, { presentIn: string[]; stats: Record<string, [number, number]> }>;
 }
 
@@ -504,7 +504,7 @@ async function main(args: Args) {
   // Build manifest skeleton; per-section stats are filled in by the loop below.
   const manifest: VersionBarManifest = {
     schemaVersion: 2,
-    versions: config.versions.map(v => ({ key: v.key, label: v.label })),
+    versions: config.versions.map(v => ({ key: v.key, label: v.label, url: v.url })),
     sections: {},
   };
 

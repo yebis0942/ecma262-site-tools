@@ -8,7 +8,7 @@
 // page at build time by lib/inject-widgets.mjs; this script only adds the
 // interactive layer: range selection (drag handles / range drag / cell snap),
 // single-version view with Blame, and pair view with unified / side-by-side
-// diff. Requires `versionBarManifest` ({ versions: [{key, label}] }) and
+// diff. Requires `versionBarManifest` ({ versions: [{key, label, url?}] }) and
 // `versionBarDataDir` to be defined before this script runs (injected by the
 // build), plus assets/versionBarCore.js loaded via an earlier `<script defer>`.
 
@@ -231,6 +231,9 @@
     const contentEl = document.createElement('div');
     contentEl.className = 'version-viewer-content';
     viewer.appendChild(contentEl);
+    const sourceEl = document.createElement('div');
+    sourceEl.className = 'vv-source';
+    viewer.appendChild(sourceEl);
     bar.after(viewer);
     // Blame legend hover: dim every blame line not introduced by the hovered
     // version (delegated so it survives content re-renders).
@@ -244,6 +247,7 @@
     });
     state.viewer = viewer;
     state.contentEl = contentEl;
+    state.sourceEl = sourceEl;
   }
 
   function setBlameDim(viewer, vidx) {
@@ -286,7 +290,44 @@
     const baseKey = segments[lo].getAttribute('data-version') || '';
     const headKey = segments[hi].getAttribute('data-version') || '';
     updateControls(state, single, baseKey, headKey);
+    updateSource(state, single, lo, hi, segments);
     renderContent(bar, state, { lo, hi, single, segments, baseKey, headKey });
+  }
+
+  // Attribution footer: the panel shows text taken from published ECMA-262
+  // editions, which stay under Ecma's copyright notice — name the edition(s),
+  // the copyright holder and where the official text and its licence are.
+  // Built with DOM APIs only; a url that is not http(s) is shown unlinked.
+  function updateSource(state, single, lo, hi, segments) {
+    const el = state.sourceEl;
+    if (!el) return;
+    el.textContent = '';
+    const indexes = single ? [lo] : [lo, hi];
+    el.appendChild(
+      document.createTextNode(
+        single ? 'Excerpt from ' : 'Diff computed by this site between excerpts of ',
+      ),
+    );
+    indexes.forEach((i, n) => {
+      if (n) el.appendChild(document.createTextNode(' and '));
+      const gi = Number(segments[i].getAttribute('data-index'));
+      const version = manifest.versions[gi] || {};
+      const label = 'ECMA-262 ' + (version.label || segments[i].getAttribute('data-version') || '');
+      if (typeof version.url === 'string' && /^https?:\/\//.test(version.url)) {
+        const link = document.createElement('a');
+        link.href = version.url;
+        link.rel = 'noopener';
+        link.textContent = label;
+        el.appendChild(link);
+      } else {
+        el.appendChild(document.createTextNode(label));
+      }
+    });
+    el.appendChild(
+      document.createTextNode(
+        '. © Ecma International. Unofficial, reformatted copy — the linked edition is the official text and carries its copyright notice and licence.',
+      ),
+    );
   }
 
   // Info text and mode toggle. The toggle element is kept across renders of

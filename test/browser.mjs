@@ -99,7 +99,7 @@ function writeFixtures(dir) {
     JSON.stringify({
       schemaVersion: 2,
       versions: [
-        { key: 'es15', label: 'ES2024 (15th)' },
+        { key: 'es15', label: 'ES2024 (15th)', url: 'https://262.ecma-international.org/15.0/' },
         { key: 'es16', label: 'ES2025 (16th)' },
       ],
       sections: {
@@ -169,6 +169,16 @@ async function checkPage(browser, url, label) {
       bar,
       OLD_TEXT,
     );
+  });
+  await step('old edition is attributed to its source', async () => {
+    const source = await page.evaluate(sel => {
+      const el = document.querySelector(sel).nextElementSibling.querySelector('.vv-source');
+      const link = el.querySelector('a');
+      return { text: el.textContent, href: link && link.href, linkText: link && link.textContent };
+    }, bar);
+    if (!source.text.includes('© Ecma International')) throw new Error('no copyright line: ' + source.text);
+    if (source.href !== 'https://262.ecma-international.org/15.0/') throw new Error('bad source link: ' + source.href);
+    if (source.linkText !== 'ECMA-262 ES2024 (15th)') throw new Error('bad link text: ' + source.linkText);
   });
 
   // --- impl links: button attaches, panel lists the engine link -------------
