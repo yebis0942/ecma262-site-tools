@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-12-31T06:23:27.826Z",
+    "generated": "2026-12-31T09:15:58.107Z",
     "engines": {
       "v8": {
         "label": "V8",
@@ -10380,25 +10380,25 @@
     "sec-date.prototype.tolocaledatestring": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2992
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 780
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 3002
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 734
@@ -10450,25 +10450,25 @@
     "sec-date.prototype.tolocalestring": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2990
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 800
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 3000
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 759
@@ -10520,25 +10520,25 @@
     "sec-date.prototype.tolocaletimestring": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2995
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 820
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 3004
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-date.cc",
           "l": 769
@@ -15613,7 +15613,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 935
+          "l": 969
         }
       ],
       "qjs": [
@@ -15753,7 +15753,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 856
+          "l": 876
         }
       ],
       "qjs": [
@@ -15811,7 +15811,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 556
+          "l": 928
         }
       ],
       "qjs": [
@@ -15913,7 +15913,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 882
+          "l": 902
         }
       ],
       "qjs": [
@@ -16001,7 +16001,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 526
+          "l": 917
         }
       ],
       "qjs": [
@@ -22803,7 +22803,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 1292
+          "l": 1602
         }
       ],
       "qjs": [
@@ -22891,7 +22891,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 1608
+          "l": 1628
         }
       ],
       "qjs": [
@@ -23089,7 +23089,7 @@
           "t": "impl (C++)",
           "tpl": "sf",
           "p": "js/src/builtin/MapObject.cpp",
-          "l": 1577
+          "l": 1587
         }
       ],
       "qjs": [
@@ -24418,25 +24418,25 @@
     "sec-string.prototype.localecompare": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2691
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl.cc",
           "l": 70
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2695
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 141
@@ -24604,25 +24604,25 @@
     "sec-string.prototype.normalize": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2703
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl.cc",
           "l": 55
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2707
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 201
@@ -25304,13 +25304,13 @@
           "l": 2761
         },
         {
-          "t": "impl (CSA)",
+          "t": "impl (CSA, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl-gen.cc",
           "l": 117
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 410
@@ -25368,13 +25368,13 @@
           "l": 2764
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl.cc",
           "l": 1052
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 417
@@ -25426,25 +25426,25 @@
     "sec-string.prototype.tolowercase": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2768
         },
         {
-          "t": "impl (CSA)",
+          "t": "impl (CSA, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl-gen.cc",
           "l": 106
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2774
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 424
@@ -25554,25 +25554,25 @@
     "sec-string.prototype.touppercase": {
       "v8": [
         {
-          "t": "entry",
+          "t": "entry (Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2770
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-intl.cc",
           "l": 47
         },
         {
-          "t": "entry",
+          "t": "entry (no Intl)",
           "tpl": "cs",
           "p": "src/init/bootstrapper.cc",
           "l": 2776
         },
         {
-          "t": "impl (C++)",
+          "t": "impl (C++, no Intl)",
           "tpl": "cs",
           "p": "src/builtins/builtins-string.cc",
           "l": 431

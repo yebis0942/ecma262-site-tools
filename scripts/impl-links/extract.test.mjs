@@ -1,10 +1,12 @@
 import assert from 'node:assert';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { extract as extractQjs } from './extract/qjs.mjs';
+import { extract as extractSm } from './extract/sm.mjs';
+import { intlVariantByLine } from './extract/v8.mjs';
 
 // A miniature quickjs.c exercising the shapes the extractor understands:
 // a mapped table with a plain function, a magic function and an accessor,
@@ -134,6 +136,76 @@ describe('qjs extractor (atom-named entries)', () => {
     assert(
       warnings.some(w => w.includes('JS_ATOM_not_an_atom')),
       `expected an unresolved-name warning, got: ${JSON.stringify(warnings)}`,
+    );
+  });
+});
+
+describe('sm extractor', () => {
+  // MapObject::set is overloaded: an internal helper comes first, the
+  // JSNative that the table references comes second.
+  const MAP_CPP = `
+bool MapObject::set(JSContext* cx, const Value& key, const Value& val) {
+  return true;
+}
+
+bool MapObject::set(JSContext* cx, unsigned argc, Value* vp) {
+  return true;
+}
+
+static bool TypedArray_fill(JSContext* cx, const CallArgs& args) {
+  return true;
+}
+
+static bool TypedArray_fill(JSContext* cx, unsigned argc, Value* vp) {
+  return true;
+}
+
+const JSFunctionSpec MapObject::methods[] = {
+    JS_FN("set", set, 2, 0),
+    JS_FS_END,
+};
+
+const JSFunctionSpec TypedArrayObject::protoFunctions[] = {
+    JS_FN("fill", TypedArray_fill, 1, 0),
+    JS_FS_END,
+};
+`;
+  const root = mkdtempSync(join(tmpdir(), 'sm-fixture-'));
+  mkdirSync(join(root, 'js/src/builtin'), { recursive: true });
+  writeFileSync(join(root, 'js/src/builtin/MapObject.cpp'), MAP_CPP);
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  it('links the JSNative (or its CallArgs body), not an internal overload', async () => {
+    const { records } = await extractSm(root);
+    const byName = new Map(records.map(r => [r.name, r]));
+    const line = name => byName.get(name).links.find(l => l.label === 'impl (C++)').line;
+    assert.strictEqual(line('Map.prototype.set'), 6);
+    assert.strictEqual(line('TypedArray.prototype.fill'), 10);
+  });
+});
+
+describe('v8 extractor', () => {
+  it('tracks V8_INTL_SUPPORT conditionals per line', () => {
+    const at = intlVariantByLine(
+      [
+        'a', // 1
+        '#ifdef V8_INTL_SUPPORT', // 2
+        'b', // 3
+        '#if DEBUG', // 4
+        'c', // 5
+        '#endif', // 6
+        '#else', // 7
+        'd', // 8
+        '#endif  // V8_INTL_SUPPORT', // 9
+        '#ifndef V8_INTL_SUPPORT', // 10
+        'e', // 11
+        '#endif', // 12
+        'f', // 13
+      ].join('\n'),
+    );
+    assert.deepStrictEqual(
+      [1, 3, 5, 8, 11, 13].map(at),
+      [null, 'Intl', 'Intl', 'no Intl', 'no Intl', null],
     );
   });
 });

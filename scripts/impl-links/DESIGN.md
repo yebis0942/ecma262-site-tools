@@ -161,12 +161,17 @@ URL templates per engine (finalized after live verification, 2026-07):
   name map catches bad decodes. Impl links: search `src/builtins/**/*.tq` for
   `builtin <Name>(`/`javascript builtin <Name>`, `src/builtins/builtins-*.cc`
   for `BUILTIN(<Name>)`, CSA `TF_BUILTIN(<Name>,`; label by kind
-  (`impl (Torque)`, `impl (C++)`, `impl (CSA)`).
+  (`impl (Torque)`, `impl (C++)`, `impl (CSA)`). Installs and definitions
+  that sit inside a `V8_INTL_SUPPORT` conditional (or in `builtins-intl*.cc`)
+  exist in one build configuration only and say so in the label:
+  `entry (Intl)`, `impl (C++, no Intl)`. Chrome and Node build with Intl.
 - **SpiderMonkey** — scan `js/src/**/*.cpp` for `JSFunctionSpec`/
   `JSPropertySpec` tables: `JS_FN`, `JS_INLINABLE_FN`, `JS_SELF_HOSTED_FN`,
   `JS_SYM_FN`, `JS_SELF_HOSTED_SYM_FN`, `JS_PSG`, `JS_SELF_HOSTED_GET`.
   Table variable → receiver via hardcoded map (warn on unmapped).
-  Impl links: C++ function definition in the same file; self-hosted names in
+  Impl links: C++ function definition in the same file (of same-named
+  overloads, the JSNative or its `(cx, const CallArgs&)` body wins over
+  internal helpers); self-hosted names in
   `js/src/builtin/**/*.js` via `function <SelfHostedName>(`.
 - **JSC** — `Source/JavaScriptCore/`. Sources: (a) LUT comment tables
   (`@begin <table> … @end`) in `runtime/*.cpp` mapping property names to host

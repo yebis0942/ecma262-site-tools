@@ -7,6 +7,11 @@
 //   - C++:     `BUILTIN(<Name>)`                               → "impl (C++)"
 //   - CSA:     `TF_BUILTIN(<Name>,`                            → "impl (CSA)"
 //
+// V8 installs different builtins depending on V8_INTL_SUPPORT (e.g. the
+// Intl-aware Date.prototype.toLocaleString vs. a fallback to toString).
+// Links that only exist in one configuration are labelled with it:
+// "entry (Intl)" / "impl (C++, no Intl)". Chrome and Node build with Intl.
+//
 // See scripts/impl-links/DESIGN.md ("Extractor contract", "Per-engine
 // extraction strategy").
 
@@ -121,6 +126,7 @@ export async function extract(root) {
   const implIndex = await buildImplIndex(root);
   const source = await readFile(join(root, BOOTSTRAPPER), 'utf8');
   const lineStarts = computeLineStarts(source);
+  const intlAt = intlVariantByLine(source);
 
   // name → Record, merging duplicate installs of the same spec name.
   const byName = new Map();
@@ -222,9 +228,17 @@ export async function extract(root) {
         warnings.push(`${where}: cannot build spec name for Builtin::k${enumName}`);
         continue;
       }
-      const links = [{ label: 'entry', path: BOOTSTRAPPER, line }];
+      const entryVariant = intlAt(line);
+      const links = [{ label: withVariant('entry', entryVariant), path: BOOTSTRAPPER, line }];
       for (const impl of implIndex.get(enumName) ?? []) {
-        links.push({ label: impl.label, path: impl.path, line: impl.line });
+        // An install that only exists in one configuration cannot reach a
+        // definition that only exists in the other.
+        if (entryVariant && impl.variant && impl.variant !== entryVariant) continue;
+        links.push({
+          label: withVariant(impl.label, impl.variant ?? entryVariant),
+          path: impl.path,
+          line: impl.line,
+        });
       }
       addRecord(specName, links);
     }
@@ -298,15 +312,50 @@ const TQ_BUILTIN_RE = /^[ \t]*(?:transitioning\s+)?(?:javascript\s+)?builtin\s+(
 const CPP_BUILTIN_RE = /^[ \t]*BUILTIN\(([A-Za-z0-9_]+)\)/gm;
 const CSA_BUILTIN_RE = /^[ \t]*TF_BUILTIN\(([A-Za-z0-9_]+)\s*,/gm;
 
+// 'entry' + 'Intl' → 'entry (Intl)'; 'impl (C++)' + 'no Intl' → 'impl (C++, no Intl)'.
+function withVariant(label, variant) {
+  if (!variant) return label;
+  return label.endsWith(')') ? `${label.slice(0, -1)}, ${variant})` : `${label} (${variant})`;
+}
+
+// Returns line → 'Intl' | 'no Intl' | null, from the V8_INTL_SUPPORT
+// preprocessor conditionals enclosing that line (innermost one wins).
+// Conditionals on anything else are tracked only to keep nesting balanced.
+export function intlVariantByLine(src) {
+  const flip = v => (v === 'Intl' ? 'no Intl' : v === 'no Intl' ? 'Intl' : null);
+  const stack = [];
+  const states = [null];
+  for (const text of src.split('\n')) {
+    const m = /^\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b(.*)$/.exec(text);
+    if (m) {
+      const rest = m[2].replace(/\/\/.*$|\/\*.*$/, '').trim();
+      if (m[1] === 'ifdef') stack.push(rest === 'V8_INTL_SUPPORT' ? 'Intl' : null);
+      else if (m[1] === 'ifndef') stack.push(rest === 'V8_INTL_SUPPORT' ? 'no Intl' : null);
+      else if (m[1] === 'if') {
+        const d = /^(!?)\s*defined\s*\(?\s*V8_INTL_SUPPORT\s*\)?$/.exec(rest);
+        stack.push(d ? (d[1] ? 'no Intl' : 'Intl') : null);
+      } else if (m[1] === 'else' && stack.length) stack.push(flip(stack.pop()));
+      else if (m[1] === 'elif' && stack.length) stack.splice(-1, 1, null);
+      else if (m[1] === 'endif') stack.pop();
+    }
+    states.push(stack.findLast(v => v !== null) ?? null);
+  }
+  return line => states[line] ?? null;
+}
+
+// Files that are only compiled when V8_INTL_SUPPORT is set.
+const INTL_ONLY_FILE_RE = /\/builtins-intl(?:-gen)?\.cc$/;
+
 async function buildImplIndex(root) {
   const index = new Map();
+  let variantAt = () => null;
   const add = (name, label, path, line) => {
     let list = index.get(name);
     if (list === undefined) {
       list = [];
       index.set(name, list);
     }
-    list.push({ label, path, line });
+    list.push({ label, path, line, variant: variantAt(line) });
   };
   for (const relPath of await walkFiles(root, BUILTINS_DIR)) {
     const isTq = relPath.endsWith('.tq');
@@ -314,6 +363,9 @@ async function buildImplIndex(root) {
     if (!isTq && !isCc) continue;
     const src = await readFile(join(root, relPath), 'utf8');
     const lineStarts = computeLineStarts(src);
+    if (isTq) variantAt = () => null;
+    else if (INTL_ONLY_FILE_RE.test(relPath)) variantAt = () => 'Intl';
+    else variantAt = intlVariantByLine(src);
     if (isTq) {
       for (const m of src.matchAll(TQ_BUILTIN_RE)) {
         // `extern builtin Foo(...)` is a declaration, not a definition.
