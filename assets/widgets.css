@@ -559,6 +559,13 @@
   padding: 12px;
 }
 
+.vv-source {
+  border-top: 1px solid var(--vb-viewer-border);
+  font-size: 12px;
+  opacity: 0.8;
+  padding: 6px 12px;
+}
+
 .vv-not-present {
   font-family: monospace;
   font-size: 13px;
