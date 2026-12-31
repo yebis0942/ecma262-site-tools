@@ -2,11 +2,15 @@
 // Driver for the impl-links data build. See DESIGN.md, section "Driver".
 //
 // Usage:
-//   node scripts/impl-links/build.mjs [--root <engine>=<dir>]… [--only v8,qjs] [--verbose]
+//   node scripts/impl-links/build.mjs [--root <engine>=<dir>]… [--tag <engine>=<tag>]… [--only v8,qjs] [--verbose]
 //
 // - `--root <engine>=<dir>` overrides the checkout directory from config.mjs
 //   (also accepts `--root ecma262=<dir>` to point at an ecma262 checkout
 //   containing spec.html).
+// - `--tag <engine>=<tag>` records the release tag the checkout was cloned at.
+//   Without it the tag comes from `git describe`, which picks arbitrarily when
+//   several tags share a commit (Firefox tags each release commit many times),
+//   so the recorded tag would never equal the one resolve-tag.mjs selects.
 // - `--only v8,qjs` restricts the run to a subset of engines.
 // - `--verbose` prints all unmatched names and warnings (default: first 20).
 // - `IMPL_LINKS_EXTRACT_DIR=<dir>` overrides the extract/ directory (tests).
@@ -26,7 +30,7 @@ const EXTRACT_DIR = process.env.IMPL_LINKS_EXTRACT_DIR || join(SCRIPT_DIR, 'extr
 const LIST_LIMIT = 20;
 
 function parseArgs(argv) {
-  const opts = { roots: {}, only: null, verbose: false };
+  const opts = { roots: {}, tags: {}, only: null, verbose: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--verbose') {
@@ -39,6 +43,14 @@ function parseArgs(argv) {
         process.exit(1);
       }
       opts.roots[value.slice(0, eq)] = resolve(value.slice(eq + 1));
+    } else if (arg === '--tag') {
+      const value = argv[++i];
+      const eq = value == null ? -1 : value.indexOf('=');
+      if (eq <= 0) {
+        console.error('error: --tag expects <engine>=<tag>');
+        process.exit(1);
+      }
+      opts.tags[value.slice(0, eq)] = value.slice(eq + 1);
     } else if (arg === '--only') {
       const value = argv[++i];
       if (value == null) {
@@ -83,6 +95,14 @@ async function main() {
   console.log(`spec names: ${specNames.size} (from ${specHtmlPath})`);
 
   const meta = { generated: new Date().toISOString(), engines: {} };
+  // Git blob sha of the spec.html actually read, so the update workflow can
+  // detect spec drift from the data file alone (GITHUB_TOKEN cannot write
+  // Actions variables). Absent when spec.html is not in a git checkout.
+  try {
+    meta.specBlob = git(dirname(specHtmlPath), 'rev-parse', 'HEAD:spec.html');
+  } catch {
+    console.log('warning: could not resolve the spec.html blob sha; meta.specBlob omitted');
+  }
   // clauseId -> engineKey -> link entries
   const clauseData = new Map();
 
@@ -103,11 +123,13 @@ async function main() {
     }
 
     const rev = git(root, 'rev-parse', 'HEAD');
-    let tag = null;
-    try {
-      tag = git(root, 'describe', '--tags', '--exact-match');
-    } catch {
-      console.log(`[${engineKey}] warning: HEAD is not at an exact tag`);
+    let tag = opts.tags[engineKey] ?? null;
+    if (tag === null) {
+      try {
+        tag = git(root, 'describe', '--tags', '--exact-match');
+      } catch {
+        console.log(`[${engineKey}] warning: HEAD is not at an exact tag`);
+      }
     }
 
     const mod = await import(pathToFileURL(extractorPath).href);

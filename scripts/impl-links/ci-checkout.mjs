@@ -3,12 +3,12 @@
 // where configured, depth 1) plus tc39/ecma262 (main), under the given
 // destination root.
 //
-// Usage: node scripts/impl-links/ci-checkout.mjs <dest-root> [engine…]
+// Usage: node scripts/impl-links/ci-checkout.mjs <dest-root> [--tags <tags.json>] [engine…]
 //
-// The last stdout line is the `--root …` argument string for build.mjs.
+// The last stdout line is the `--root … --tag …` argument string for build.mjs.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { engines, ENGINE_ORDER } from './config.mjs';
@@ -19,9 +19,19 @@ function git(args, opts = {}) {
 }
 
 async function main() {
-  const [destRoot, ...keys] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  // `--tags <file>`: {engine: tag} JSON from `resolve-tag.mjs --json`, so the
+  // tags checked out are exactly the ones the workflow already resolved
+  // (resolving twice could straddle a new upstream release).
+  let pinned = {};
+  const tagsAt = argv.indexOf('--tags');
+  if (tagsAt !== -1) {
+    pinned = JSON.parse(readFileSync(argv[tagsAt + 1], 'utf8'));
+    argv.splice(tagsAt, 2);
+  }
+  const [destRoot, ...keys] = argv;
   if (!destRoot) {
-    console.error('usage: ci-checkout.mjs <dest-root> [engine…]');
+    console.error('usage: ci-checkout.mjs <dest-root> [--tags <tags.json>] [engine…]');
     process.exit(1);
   }
   for (const key of keys) {
@@ -36,7 +46,7 @@ async function main() {
   const roots = [];
   for (const key of selected) {
     const config = engines[key];
-    const tag = latestTag(key);
+    const tag = pinned[key] ?? latestTag(key);
     const dir = join(destRoot, key);
     if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
     const sparse = config.sparsePaths.length > 0;
@@ -53,7 +63,7 @@ async function main() {
       dir,
     ]);
     if (sparse) git(['-C', dir, 'sparse-checkout', 'set', ...config.sparsePaths]);
-    roots.push(`--root ${key}=${dir}`);
+    roots.push(`--root ${key}=${dir} --tag ${key}=${tag}`);
   }
 
   const specDir = join(destRoot, 'ecma262');

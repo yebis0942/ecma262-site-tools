@@ -3,7 +3,12 @@ name: update-impl-links
 on:
   schedule:
     - cron: '23 3 * * 1' # weekly, Monday 03:23 UTC
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Regenerate and open a PR even if the regression guard fails'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,25 +18,45 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Actions are pinned by commit: this job holds a write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 24
 
+      # Resolved once; the clone step below checks out exactly these tags.
       - name: Resolve latest engine tags
         run: |
           node scripts/impl-links/resolve-tag.mjs --json > "$RUNNER_TEMP/latest-tags.json"
           cat "$RUNNER_TEMP/latest-tags.json"
 
-      - name: Check whether any engine tag changed
+      - name: Resolve ecma262 spec.html blob sha
+        id: spec
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api repos/tc39/ecma262/git/trees/main --jq '.tree[] | select(.path=="spec.html") | .sha')
+          echo "spec.html blob: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # The spec blob the data was built against is recorded in the data file
+      # itself (meta.specBlob) — GITHUB_TOKEN cannot write Actions variables.
+      # Insignificant spec drift therefore re-triggers regeneration weekly
+      # until a significant change lands; that costs CI minutes, not PRs.
+      - name: Check whether any engine tag or the spec changed
         id: check
+        env:
+          CURRENT_SPEC_BLOB: ${{ steps.spec.outputs.sha }}
         run: |
           changed=$(node -e '
             const fs = require("fs");
             const latest = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/latest-tags.json", "utf8"));
-            let current = {};
-            try { current = JSON.parse(fs.readFileSync("data/impl-links.json", "utf8")).meta.engines; } catch {}
-            console.log(Object.keys(latest).some(k => latest[k] !== current[k]?.tag) ? "true" : "false");
+            let meta = {};
+            try { meta = JSON.parse(fs.readFileSync("data/impl-links.json", "utf8")).meta; } catch {}
+            const current = meta.engines ?? {};
+            const tagsChanged = Object.keys(latest).some(k => latest[k] !== current[k]?.tag);
+            const specChanged = meta.specBlob !== process.env.CURRENT_SPEC_BLOB;
+            console.log(tagsChanged || specChanged ? "true" : "false");
           ')
           echo "changed=$changed"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
@@ -40,21 +65,53 @@ jobs:
         if: steps.check.outputs.changed == 'true'
         id: clone
         run: |
-          node scripts/impl-links/ci-checkout.mjs "$RUNNER_TEMP/engines" | tee "$RUNNER_TEMP/ci-checkout.log"
+          node scripts/impl-links/ci-checkout.mjs "$RUNNER_TEMP/engines" --tags "$RUNNER_TEMP/latest-tags.json" \
+            | tee "$RUNNER_TEMP/ci-checkout.log"
           echo "roots=$(tail -1 "$RUNNER_TEMP/ci-checkout.log")" >> "$GITHUB_OUTPUT"
 
       - name: Regenerate impl-links.json
         if: steps.check.outputs.changed == 'true'
-        run: node scripts/impl-links/build.mjs ${{ steps.clone.outputs.roots }}
+        run: |
+          cp data/impl-links.json "$RUNNER_TEMP/prev.json"
+          node scripts/impl-links/build.mjs ${{ steps.clone.outputs.roots }}
+
+      - name: Discard timestamp-only regenerations
+        if: steps.check.outputs.changed == 'true'
+        id: significant
+        run: |
+          significant=$(node scripts/impl-links/diff-significant.mjs "$RUNNER_TEMP/prev.json" data/impl-links.json)
+          echo "significant=$significant"
+          if [ "$significant" != "true" ]; then
+            git checkout -- data/impl-links.json
+          fi
+          echo "significant=$significant" >> "$GITHUB_OUTPUT"
+
+      - name: Guard against extractor regressions
+        if: steps.check.outputs.changed == 'true' && steps.significant.outputs.significant == 'true' && inputs.force != true
+        run: node scripts/impl-links/check-regression.mjs "$RUNNER_TEMP/prev.json" data/impl-links.json
+
+      - name: Verify sampled links resolve
+        if: steps.check.outputs.changed == 'true' && steps.significant.outputs.significant == 'true'
+        run: node scripts/impl-links/verify-links.mjs data/impl-links.json
+
+      - name: Write PR body with per-engine stats
+        if: steps.check.outputs.changed == 'true' && steps.significant.outputs.significant == 'true'
+        run: |
+          {
+            echo 'Automated regeneration of data/impl-links.json: an engine published a new'
+            echo 'release tag and/or tc39/ecma262 spec.html changed. See scripts/impl-links/DESIGN.md.'
+            echo
+            node scripts/impl-links/check-regression.mjs "$RUNNER_TEMP/prev.json" data/impl-links.json \
+              --report --spec-rev="$(node -p 'require("./data/impl-links.json").meta.specBlob')" || true
+          } > "$RUNNER_TEMP/pr-body.md"
+          cat "$RUNNER_TEMP/pr-body.md"
 
       - name: Create pull request
-        if: steps.check.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v7
+        if: steps.check.outputs.changed == 'true' && steps.significant.outputs.significant == 'true'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
           add-paths: data/impl-links.json
           branch: update-impl-links
-          commit-message: update data/impl-links.json to latest engine tags
-          title: Update impl-links.json to latest engine tags
-          body: >-
-            Automated regeneration of impl-links.json: at least one engine
-            published a new release tag. See scripts/impl-links/DESIGN.md.
+          commit-message: update data/impl-links.json to latest engine tags / spec
+          title: Update impl-links data
+          body-path: ${{ runner.temp }}/pr-body.md
