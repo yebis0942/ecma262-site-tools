@@ -7,14 +7,15 @@
 		"ecma262-build": "bin/ecma262-build.mjs"
 	},
 	"scripts": {
-		"test": "node test/diff-core.mjs && node test/section-blocks.mjs && node test/version-data.mjs && node test/smoke.mjs",
+		"test": "node test/diff-core.mjs && node test/section-blocks.mjs && node test/version-data.mjs && node test/smoke.mjs && node test/browser.mjs && node --test \"scripts/impl-links/*.test.mjs\"",
 		"generate-version-bar-data": "tsx scripts/generate-version-bar-data.ts"
 	},
 	"dependencies": {
-		"ecmarkup": "24.2.1",
+		"ecmarkup": "25.2.0",
 		"parse5": "^7.1.2"
 	},
 	"devDependencies": {
+		"puppeteer-core": "^26.3.0",
 		"tsx": "^4.19.0"
 	}
 }

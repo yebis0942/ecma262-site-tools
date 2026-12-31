@@ -58,10 +58,21 @@ names) go to stdout.
 ## CI
 
 `.github/workflows/update-impl-links.yml` (weekly cron + manual dispatch)
-resolves the latest release tags via `resolve-tag.mjs`; when any tag differs
-from the one recorded in `impl-links.json`, it makes blobless (sparse where
-configured) clones at the new tags via `ci-checkout.mjs`, reruns
-`build.mjs --root …`, and opens a PR with the regenerated JSON
+resolves the latest release tags via `resolve-tag.mjs` and the blob sha of
+tc39/ecma262's `spec.html`. When a tag differs from the one recorded in
+`data/impl-links.json`, or the spec blob differs from `meta.specBlob`, it makes
+blobless (sparse where configured) clones at exactly those tags via
+`ci-checkout.mjs --tags`, reruns `build.mjs --root … --tag …`, and then:
+
+1. `diff-significant.mjs` — drops the run if only `meta.generated` (or the
+   spec blob) changed.
+2. `check-regression.mjs` — fails the run if any engine's matched-clause count
+   fell below 80% of the previous data. This is what catches an upstream
+   source-layout change that makes an extractor match nothing; rerun with the
+   `force` input to override once the drop is understood.
+3. `verify-links.mjs` — fetches a few generated links per engine.
+
+Only then does it open a PR, whose body reports per-engine counts
 ([create-pull-request](https://github.com/peter-evans/create-pull-request)
 requires "Allow GitHub Actions to create pull requests" in the repo settings).
 

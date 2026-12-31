@@ -1,13 +1,17 @@
 // Engine registry for the impl-links data build. See DESIGN.md.
 //
-// `ghqPath` values assume `$(ghq root)` = /home/w/.ghq/src; override with
-// `--root <engine>=<dir>` (see build.mjs) in other environments/CI.
+// `ghqPath` values assume checkouts laid out by ghq under `$GHQ_ROOT`
+// (default: ~/.ghq/src); override per engine with `--root <engine>=<dir>`
+// (see build.mjs), as CI does.
 //
 // `templates` are URL templates with `{rev}`, `{path}` and `{line}`
 // placeholders; the driver substitutes `{rev}` when writing impl-links.json.
 // Values marked 'TODO' are placeholders pending live verification.
 
-const GHQ_ROOT = '/home/w/.ghq/src';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const GHQ_ROOT = process.env.GHQ_ROOT || join(homedir(), '.ghq', 'src');
 
 /** Path to the tc39/ecma262 source spec.html used for name → clause-id matching. */
 export const SPEC_HTML_PATH = `${GHQ_ROOT}/github.com/tc39/ecma262/spec.html`;

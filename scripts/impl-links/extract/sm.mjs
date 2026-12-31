@@ -263,6 +263,8 @@ const TABLE_START_RE =
 const CPP_DEF_RE =
   /(?:^|\n)[^\S\n]*(?:(?:static|inline|constexpr|MOZ_ALWAYS_INLINE|MOZ_NEVER_INLINE)[^\S\n]+)*bool[^\S\n]+((?:\w+::)*\w+)\s*\(\s*JSContext\s*\*/g;
 
+const CPP_NATIVE_PARAMS_RE = /\bunsigned\s+\w+\s*,\s*(?:JS::)?Value\s*\*|\bCallArgs\s*&/;
+
 const SELF_HOSTED_DEF_RE = /(?:^|\n)[^\S\n]*function[^\S\n]+(\$?[A-Za-z0-9_]+)\s*\(/g;
 
 async function walk(dir, ext, out = []) {
@@ -415,18 +417,20 @@ function stringArg(arg) {
 
 class DefinitionIndex {
   constructor() {
-    // name -> Map<path, line of first definition in that file>
+    // name -> Map<path, { line, rank }>: the first definition in that file
+    // with the lowest rank (0 = preferred).
     this.byName = new Map();
   }
 
-  add(name, filePath, line) {
+  add(name, filePath, line, rank = 0) {
     let files = this.byName.get(name);
     if (!files) {
       files = new Map();
       this.byName.set(name, files);
     }
-    if (!files.has(filePath)) {
-      files.set(filePath, line);
+    const prev = files.get(filePath);
+    if (!prev || rank < prev.rank) {
+      files.set(filePath, { line, rank });
     }
   }
 
@@ -436,10 +440,10 @@ class DefinitionIndex {
     const files = this.byName.get(name);
     if (!files) return null;
     if (preferredPath !== undefined && files.has(preferredPath)) {
-      return { path: preferredPath, line: files.get(preferredPath) };
+      return { path: preferredPath, line: files.get(preferredPath).line };
     }
     if (files.size === 1) {
-      const [[p, line]] = files.entries();
+      const [[p, { line }]] = files.entries();
       return { path: p, line };
     }
     return null;
@@ -461,9 +465,15 @@ function indexCppDefinitions(index, relPath, stripped, lineOf) {
     const name = m[1];
     const nameOffset = m.index + m[0].indexOf(name);
     const line = lineOf(nameOffset);
-    index.add(name, relPath, line);
+    // Overloads share a name (MapObject::set(cx, key, val) is an internal
+    // helper next to the JSNative MapObject::set(cx, argc, vp)). Prefer what
+    // a spec table can reference: the JSNative itself, or the
+    // `(cx, const CallArgs&)` body it forwards to via CallNonGenericMethod.
+    const params = stripped.slice(parenStart + 1, close - 1);
+    const rank = CPP_NATIVE_PARAMS_RE.test(params) ? 0 : 1;
+    index.add(name, relPath, line, rank);
     if (name.startsWith('js::')) {
-      index.add(name.slice(4), relPath, line);
+      index.add(name.slice(4), relPath, line, rank);
     }
   }
 }

@@ -92,14 +92,17 @@ ecmarkup の**出力**（`emu-clause[id]` と h1 という文書構造）にの�
 - 各パッチは `NN-name/{find.txt,replace.txt}`。`find` はピン留めした ecmarkup
   バージョンの menu.js の**正確なソーステキスト**で、**ちょうど1回**一致しな
   ければビルドは失敗する（静かな半適用はしない）
-- ecmarkup 24.x はアセットをミニファイするため、パッチは
+- ecmarkup はアセットをミニファイするため、パッチは
   `ecmarkup/lib/utils` の `readFile` をフックして**連結・ミニファイ前のソース**
   に適用する。フックが発火しなかった場合もビルドエラーになる
 
 ## ecmarkup のアップグレード手順
 
 1. `package.json` の `ecmarkup` を新バージョンに固定して `npm install`
-2. `npm test`
+2. `npm test`（`test/browser.mjs` はビルド結果を静的配信し、ヘッドレス Chrome で
+   version-bar・impl-links・検索を実際に操作する。Chrome/Chromium が必要で、
+   無ければスキップされる。`CHROME_PATH` で場所を指定でき、`REQUIRE_BROWSER=1`
+   を付けるとスキップせず失敗する。CI は後者）
 3. 失敗した場合:
    - `menu.js patch "NN-…": target text not found` → upstream がその領域を変更
      した。`node_modules/ecmarkup/js/menu.js` の該当領域を確認し、
