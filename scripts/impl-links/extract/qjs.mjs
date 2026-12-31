@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const SOURCE = 'quickjs.c';
+const ATOM_HEADER = 'quickjs-atom.h';
 
 // Table variable name -> spec receiver.
 // '' means the global object (bare names like `parseInt`).
@@ -247,6 +248,35 @@ function stringValue(arg) {
   return m ? m[1] : null;
 }
 
+// Atom table from quickjs-atom.h: `DEF(name, "string")` -> Map<name, string>.
+// Empty when the header is absent (older trees spell property names inline).
+export function parseAtoms(header) {
+  const atoms = new Map();
+  const re = /^\s*DEF\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)/gm;
+  let m;
+  while ((m = re.exec(header)) !== null) {
+    if (!atoms.has(m[1])) atoms.set(m[1], m[2]);
+  }
+  return atoms;
+}
+
+// Property name of a table entry. Two spellings exist:
+//   "name" / "[Symbol.iterator]"   string literal (quickjs-ng <= v0.18)
+//   &builtin[JS_ATOM_name]         built-in atom reference (>= v0.19), whose
+//                                  string comes from quickjs-atom.h; well-known
+//                                  symbols ("Symbol.iterator") are bracketed to
+//                                  match the literal spelling.
+// Returns null when the argument is neither, or names an unknown atom.
+function propValue(arg, atoms) {
+  const literal = stringValue(arg);
+  if (literal !== null) return literal;
+  const m = /^&\s*builtin\s*\[\s*JS_ATOM_([A-Za-z0-9_$]+)\s*\]$/.exec(arg ?? '');
+  if (m === null) return null;
+  const value = atoms.get(m[1]);
+  if (value === undefined) return null;
+  return value.startsWith('Symbol.') ? `[${value}]` : value;
+}
+
 function buildName(receiver, prop, accessor) {
   let base;
   if (prop.startsWith('[')) {
@@ -260,6 +290,7 @@ function buildName(receiver, prop, accessor) {
 
 export async function extract(root) {
   const src = await readFile(join(root, SOURCE), 'utf8');
+  const atoms = parseAtoms(await readFile(join(root, ATOM_HEADER), 'utf8').catch(() => ''));
   const { code, masked } = maskSource(src);
   const lineOf = makeLineIndex(src);
   const fnDefs = indexFunctionDefinitions(code, masked, lineOf);
@@ -314,10 +345,10 @@ export async function extract(root) {
       if (spec === undefined) continue; // JS_PROP_*_DEF, JS_OBJECT_DEF, ... : not a function entry
 
       const args = splitArgs(code, masked, open, close);
-      const prop = stringValue(args[0]);
+      const prop = propValue(args[0], atoms);
       if (prop === null) {
         warnings.push(
-          `non-literal property name in ${table}: ${macro}(${args[0]}, ...) (${SOURCE}:${lineOf(e.index)})`,
+          `unresolved property name in ${table}: ${macro}(${args[0]}, ...) (${SOURCE}:${lineOf(e.index)})`,
         );
         continue;
       }
@@ -337,7 +368,7 @@ export async function extract(root) {
           entries.push({ table, receiver, kind: 'set', prop, fn: setter, line });
         }
       } else if (spec.kind === 'alias') {
-        const from = stringValue(args[spec.fromArg]);
+        const from = propValue(args[spec.fromArg], atoms);
         const base = spec.baseArg === undefined ? null : args[spec.baseArg];
         entries.push({ table, receiver, kind: 'alias', prop, from, base, line });
       }
