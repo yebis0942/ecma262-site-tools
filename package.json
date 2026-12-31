@@ -2,6 +2,7 @@
 	"name": "ecma262-site-tools",
 	"version": "0.1.0",
 	"private": true,
+	"license": "MIT",
 	"description": "Build wrapper around ecmarkup: injects site widgets (version bar, version compare, engine implementation links) into the generated spec and applies verified performance patches to the emitted assets.",
 	"bin": {
 		"ecma262-build": "bin/ecma262-build.mjs"

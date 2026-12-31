@@ -120,3 +120,13 @@ ecmarkup の**出力**（`emu-clause[id]` と h1 という文書構造）にの�
 （tc39/ecmarkup ローカルクローンの `feature/version-bar` ほか）。
 upstream と独立してメンテナンスするため、fork を rebase し続ける代わりに
 本リポジトリへ移植した。fork ブランチは参照実装として残っている。
+
+## ライセンス
+
+[MIT](LICENSE)。`patches/menu.js/` は ecmarkup(MIT)のコード抜粋を含む
+（[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。
+
+このライセンスが対象とするのは本リポジトリのツールだけで、ビルド対象の
+ECMAScript 仕様書の本文は含まない。仕様書本文は Ecma International の著作物で、
+[Ecma text copyright policy](https://ecma-international.org/policies/by-ipr/ecma-text-copyright-policy/)
+に従う。
